@@ -1,0 +1,2 @@
+DHT11 - Cảm biến nhiệt độ và độ ẩm (cục xanh bị cháy cháy)
+
