@@ -1,0 +1,15 @@
+{
+  "name": "esp32-mqtt-dashboard",
+  "version": "1.0.0",
+  "description": "Localhost Web Dashboard for ESP32 IoT MQTT Sensors",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mqtt": "^5.5.5",
+    "socket.io": "^4.7.5"
+  }
+}

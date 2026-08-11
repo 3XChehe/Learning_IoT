@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Giám Sát Cảm Biến ESP32 - IoT Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Socket.IO Client -->
+    <script src="/socket.io/socket.io.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Top Navbar -->
+        <header class="navbar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>ESP32 IoT Center</h1>
+                    <span class="sub-text">Hệ thống giám sát cảm biến thời gian thực qua MQTT</span>
+                </div>
+            </div>
+
+            <div class="status-bar">
+                <div class="status-pill" id="mqtt-status-pill">
+                    <span class="dot red" id="mqtt-dot"></span>
+                    <span id="mqtt-text">Mosquitto MQTT: Mất kết nối</span>
+                </div>
+
+                <div class="status-pill simulation-pill">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Chế độ Giả lập:</span>
+                    <label class="switch">
+                        <input type="checkbox" id="sim-toggle" checked>
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+
+                <div class="time-box">
+                    <i class="fa-regular fa-clock"></i>
+                    <span id="live-clock">--:--:--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Quick Summary Bar -->
+        <section class="summary-grid">
+            <div class="summary-card">
+                <div class="card-icon temp-bg"><i class="fa-solid fa-temperature-high"></i></div>
+                <div class="card-info">
+                    <span class="label">Nhiệt độ hiện tại</span>
+                    <h3 class="value"><span id="sum-temp">--</span> <small>°C</small></h3>
+                    <span class="badge" id="temp-status">Chưa có dữ liệu</span>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <div class="card-icon humi-bg"><i class="fa-solid fa-droplet"></i></div>
+                <div class="card-info">
+                    <span class="label">Độ ẩm không khí</span>
+                    <h3 class="value"><span id="sum-humi">--</span> <small>%</small></h3>
+                    <span class="badge" id="humi-status">Chưa có dữ liệu</span>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <div class="card-icon light-bg"><i class="fa-solid fa-sun"></i></div>
+                <div class="card-info">
+                    <span class="label">Cường độ ánh sáng (ADC)</span>
+                    <h3 class="value"><span id="sum-light">--</span> <small>/ 4095</small></h3>
+                    <span class="badge" id="light-status">Chưa có dữ liệu</span>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <div class="card-icon motion-bg"><i class="fa-solid fa-person-walking-dashed-line-arrow-right"></i></div>
+                <div class="card-info">
+                    <span class="label">Cảm biến Chuyển động</span>
+                    <h3 class="value" id="sum-motion">An toàn</h3>
+                    <span class="badge green" id="motion-status">Không phát hiện</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Dashboard Content Grid -->
+        <main class="main-content">
+
+            <!-- CARD 1: CẢM BIẾN NHIỆT ĐỘ & ĐỘ ẨM DHT11 -->
+            <div class="glass-card sensor-card">
+                <div class="card-header">
+                    <div class="header-title">
+                        <i class="fa-solid fa-temperature-arrow-up icon-temp"></i>
+                        <h2>Node #3: Nhiệt độ & Độ ẩm (DHT11)</h2>
+                    </div>
+                    <span class="topic-tag">esp32/node3/dht_sensor</span>
+                </div>
+                <div class="card-body">
+                    <div class="gauge-metrics">
+                        <div class="metric-box">
+                            <span class="metric-label">Nhiệt độ</span>
+                            <div class="metric-val temp-color">
+                                <span id="dht-temp">--</span>°C
+                            </div>
+                            <div class="mini-bar-bg">
+                                <div class="mini-bar temp-bar" id="dht-temp-bar" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="metric-box">
+                            <span class="metric-label">Độ ẩm</span>
+                            <div class="metric-val humi-color">
+                                <span id="dht-humi">--</span>%
+                            </div>
+                            <div class="mini-bar-bg">
+                                <div class="mini-bar humi-bar" id="dht-humi-bar" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="dhtChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CARD 2: CẢM BIẾN ÁNH SÁNG LDR -->
+            <div class="glass-card sensor-card">
+                <div class="card-header">
+                    <div class="header-title">
+                        <i class="fa-solid fa-lightbulb icon-light"></i>
+                        <h2>Node #2: Cảm biến Ánh sáng (LDR Quang trở)</h2>
+                    </div>
+                    <span class="topic-tag">esp32/node2/light_sensor</span>
+                </div>
+                <div class="card-body">
+                    <div class="light-display">
+                        <div class="light-state-badge" id="light-state-badge">
+                            <i class="fa-solid fa-cloud-sun"></i>
+                            <span id="light-state-text">Đang đọc...</span>
+                        </div>
+
+                        <div class="light-val-display">
+                            <span class="light-num" id="light-adc-val">----</span>
+                            <span class="light-unit">ADC Value (12-bit)</span>
+                        </div>
+                    </div>
+
+                    <div class="lux-meter">
+                        <div class="lux-label">Cường độ sáng (0 = Sáng chói, 4095 = Tối om):</div>
+                        <div class="lux-track">
+                            <div class="lux-fill" id="lux-fill-bar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="lightChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CARD 3: CẢM BIẾN CHUYỂN ĐỘNG PIR HC-SR501 -->
+            <div class="glass-card sensor-card motion-card">
+                <div class="card-header">
+                    <div class="header-title">
+                        <i class="fa-solid fa-person-rays icon-motion"></i>
+                        <h2>Node #1: Cảm biến Chuyển động (PIR HC-SR501)</h2>
+                    </div>
+                    <span class="topic-tag">esp32/node1/motion_sensor</span>
+                </div>
+                <div class="card-body">
+                    <div class="motion-status-banner safe" id="motion-banner">
+                        <div class="motion-icon-wrapper" id="motion-icon-box">
+                            <i class="fa-solid fa-shield-halved" id="motion-icon"></i>
+                        </div>
+                        <div class="motion-info">
+                            <h3 id="motion-main-text">HỆ THỐNG AN TOÀN</h3>
+                            <p id="motion-sub-text">Không có chuyển động nào xung quanh khu vực cảm biến</p>
+                        </div>
+                    </div>
+
+                    <div class="motion-stats-grid">
+                        <div class="m-stat">
+                            <span class="m-label">Số lần phát hiện</span>
+                            <span class="m-val" id="motion-count">0</span>
+                        </div>
+                        <div class="m-stat">
+                            <span class="m-label">Lần cuối phát hiện</span>
+                            <span class="m-val" id="motion-last-time">Chưa có</span>
+                        </div>
+                    </div>
+
+                    <div class="motion-log-section">
+                        <h4><i class="fa-solid fa-clock-rotate-left"></i> Nhật ký chuyển động mới nhất:</h4>
+                        <ul class="motion-log-list" id="motion-log-list">
+                            <li class="empty">Chưa ghi nhận sự kiện chuyển động nào.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CARD 4: CONSOLE TERMINAL LOG MQTT JSON -->
+            <div class="glass-card sensor-card terminal-card">
+                <div class="card-header">
+                    <div class="header-title">
+                        <i class="fa-solid fa-terminal icon-terminal"></i>
+                        <h2>MQTT Live Terminal (Gói tin JSON thời gian thực)</h2>
+                    </div>
+                    <div class="term-actions">
+                        <button id="clear-log-btn" class="btn-sm"><i class="fa-solid fa-trash"></i> Xóa nhật ký</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="terminal-body" id="terminal-logs">
+                        <div class="log-line info">[SYSTEM] Đang lắng nghe luồng dữ liệu MQTT từ các nút cảm biến...</div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>ESP32 Multi-Sensor IoT Dashboard &copy; 2026 | Kết nối Mosquitto MQTT Broker localhost:1883</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
