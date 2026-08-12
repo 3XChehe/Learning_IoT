@@ -31,10 +31,10 @@ mqttClient.on('connect', () => {
     isMqttConnected = true;
     console.log(`[MQTT] ✅ Đã kết nối thành công tới Mosquitto Broker tại ${MQTT_BROKER_URL}`);
 
-    // Subscribe tất cả topic của ESP32
+    // Subscribe tất cả topic
     mqttClient.subscribe('esp32/#', (err) => {
         if (!err) {
-            console.log('[MQTT] 📡 Đã đăng ký lắng nghe topic: esp32/#');
+            console.log('[MQTT] 📡 Đã đăng ký lắng nghe tất cả topic (#)');
         } else {
             console.error('[MQTT] ❌ Lỗi đăng ký topic:', err);
         }
@@ -56,23 +56,26 @@ mqttClient.on('close', () => {
 
 // Xử lý gói tin MQTT từ ESP32 thực tế
 mqttClient.on('message', (topic, message) => {
+    const payloadStr = message.toString();
+    const timestamp = new Date().toISOString();
+
+    console.log(`[MQTT RX] [${topic}]`, payloadStr);
+
+    let jsonMsg = null;
     try {
-        const payloadStr = message.toString();
-        const jsonMsg = JSON.parse(payloadStr);
-        const timestamp = new Date().toISOString();
-
-        console.log(`[MQTT RX] [${topic}]`, jsonMsg);
-
-        // Gửi tới tất cả Web Client qua Socket.IO
-        io.emit('sensor_data', {
-            topic: topic,
-            data: jsonMsg,
-            timestamp: timestamp,
-            source: 'hardware'
-        });
+        jsonMsg = JSON.parse(payloadStr);
     } catch (e) {
-        console.error(`[MQTT RX ERROR] Lỗi parse JSON từ topic ${topic}:`, message.toString());
+        console.warn(`[MQTT RX WARN] Dữ liệu từ topic ${topic} không phải JSON chuẩn:`, payloadStr);
+        jsonMsg = { raw: payloadStr, parseError: true };
     }
+
+    // Gửi tới tất cả Web Client qua Socket.IO
+    io.emit('sensor_data', {
+        topic: topic,
+        data: jsonMsg,
+        timestamp: timestamp,
+        source: 'hardware'
+    });
 });
 
 // --- CHỨC NĂNG GIẢ LẬP DỮ LIỆU (SIMULATOR) ---

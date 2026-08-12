@@ -8,9 +8,10 @@
 #define DHTPIN 4        // Chân DATA nối với GPIO 4 của ESP32
 #define DHTTYPE DHT11   // Khai báo loại cảm biến DHT11 (đổi thành DHT22 nếu dùng DHT22)
 
-const char* ssid = "TEN_WIFI_CUA_BAN";
-const char* password = "MAT_KHAU_WIFI";
-const char* hostName = "DESKTOP-A39PMLJ"; // Tên laptop của bạn (không có đuôi .local)
+const char* ssid = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
+const char* mqtt_server = "YOUR_MQTT_BROKER_IP"; // Thay bằng IP laptop của bạn (ví dụ: "192.168.1.100")
+const int mqtt_port = 1883;
 
 // Topic MQTT để gửi dữ liệu nhiệt độ và độ ẩm
 const char* mqtt_publish_topic = "esp32/node3/dht_sensor";
@@ -60,25 +61,10 @@ void setup() {
     }
     Serial.println("\nĐã kết nối WiFi!");
   
-    // --- 3. KHỞI TẠO mDNS ---
-    if (!MDNS.begin("esp32-node3")) {
-        Serial.println("Lỗi mDNS");
-        return;
-    }
-
-    // --- 4. TÌM IP CỦA BROKER ---
-    Serial.println("Đang tìm Mosquitto Broker...");
-    IPAddress brokerIP = MDNS.queryHost(hostName);
-  
-    if (brokerIP.toString() != "0.0.0.0") {
-        Serial.print("Đã tìm thấy Mosquitto tại IP: ");
-        Serial.println(brokerIP);
-        
-        // Cấu hình PubSubClient với IP vừa tìm được
-        client.setServer(brokerIP, 1883);
-    } else {
-        Serial.println("CẢNH BÁO: Không tìm thấy Broker! Hãy kiểm tra lại tên hostName hoặc mạng LAN.");
-    }
+    // --- 3. CẤU HÌNH MQTT BROKER ---
+    Serial.print("Cấu hình MQTT Broker tại IP: ");
+    Serial.println(mqtt_server);
+    client.setServer(mqtt_server, mqtt_port);
     
     Serial.println("ESP32 #3 - Hệ thống đo môi trường DHT11 đã sẵn sàng.");
 }

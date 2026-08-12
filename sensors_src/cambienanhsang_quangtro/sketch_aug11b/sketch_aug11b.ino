@@ -7,9 +7,10 @@
 #define LIGHT_DO_PIN 14  // Chân Digital đọc trạng thái Sáng/Tối
 #define LIGHT_AO_PIN 34  // Chân Analog đọc cường độ sáng thực tế
 
-const char* ssid = "TEN_WIFI_CUA_BAN";
-const char* password = "MAT_KHAU_WIFI";
-const char* hostName = "DESKTOP-A39PMLJ"; // Tên laptop của bạn (không có đuôi .local)
+const char* ssid = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
+const char* mqtt_server = "YOUR_MQTT_BROKER_IP"; // Thay bằng IP laptop của bạn (ví dụ: "192.168.1.100")
+const int mqtt_port = 1883;
 
 // Topic MQTT để gửi dữ liệu
 const char* mqtt_publish_topic = "esp32/node2/light_sensor";
@@ -52,27 +53,12 @@ void setup() {
     }
     Serial.println("\nĐã kết nối WiFi!");
   
-    // --- 2. KHỞI TẠO mDNS ---
-    if (!MDNS.begin("esp32-node2")) {
-        Serial.println("Lỗi mDNS");
-        return;
-    }
-
-    // --- 3. TÌM IP CỦA BROKER ---
-    Serial.println("Đang tìm Mosquitto Broker...");
-    IPAddress brokerIP = MDNS.queryHost(hostName);
-  
-    if (brokerIP.toString() != "0.0.0.0") {
-        Serial.print("Đã tìm thấy Mosquitto tại IP: ");
-        Serial.println(brokerIP);
-        
-        // Cấu hình PubSubClient với IP vừa tìm được
-        client.setServer(brokerIP, 1883);
-    } else {
-        Serial.println("CẢNH BÁO: Không tìm thấy Broker! Hãy kiểm tra lại tên hostName hoặc mạng LAN.");
-    }
+    // --- 2. CẤU HÌNH MQTT BROKER ---
+    Serial.print("Cấu hình MQTT Broker tại IP: ");
+    Serial.println(mqtt_server);
+    client.setServer(mqtt_server, mqtt_port);
     
-    // --- 4. CẤU HÌNH CẢM BIẾN ---
+    // --- 3. CẤU HÌNH CẢM BIẾN ---
     pinMode(LIGHT_DO_PIN, INPUT);
     analogReadResolution(12);
     
